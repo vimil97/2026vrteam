@@ -93,10 +93,6 @@
   .member-row:first-of-type{border-top:none;}
   .member-name{font-weight:600;}
   .member-genre{font-size:12px; color:var(--text2);}
-  .slider-row{display:flex; align-items:center; gap:10px; margin-bottom:10px;}
-  .slider-row label{flex:0 0 110px; font-size:13px; margin:0; font-weight:600; color:var(--text2);}
-  .slider-row input[type=range]{flex:1;}
-  .slider-row .val{flex:0 0 26px; text-align:right; font-size:13px; font-weight:700;}
   canvas{max-width:100%;}
   .small-btn{font-size:12px; padding:6px 12px;}
   .lock-icon{width:48px;height:48px;border-radius:50%;background:var(--accent-light);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;}
@@ -176,7 +172,8 @@ const LIKERT_CAPTIONS = ["전혀\n아니다","아니다","보통","그렇다","�
    ---------------------------------------------------------------------
    - 학생 응답: POST { action:"saveResponse", data:{...} } -> 구글 시트 responses 탭에 한 줄 추가/갱신
    - 응답 조회: GET ?action=getResponses -> 시트의 모든 응답을 배열로 반환
-   - 설정 조회/저장: getConfig / saveConfig -> 시트의 config 탭
+   - getTeamConfig/saveTeamConfig: 더 이상 UI에서 사용하지 않음(장르별 목표 인원 설정 기능 제거).
+     구글 시트의 config 탭과의 호환을 위해 메서드만 남겨둠.
    주의: Apps Script 웹앱은 POST 시 응답 헤더에 CORS가 자동으로 붙지 않는 경우가 있어
    "no-cors" 모드로 보내는 방법도 있지만, 그러면 응답을 읽을 수 없다.
    여기서는 Apps Script가 ContentService로 JSON을 반환하도록 만들어져 있어 일반 fetch로 충분하다.
@@ -206,25 +203,6 @@ const StorageAPI = {
     }catch(e){
       console.error("응답 저장 실패:", e);
       throw e;
-    }
-  },
-  async getTeamConfig(){
-    try{
-      const res = await fetch(GOOGLE_SCRIPT_URL + "?action=getConfig");
-      if(!res.ok) throw new Error("HTTP " + res.status);
-      const json = await res.json();
-      return json.targets ? json : null;
-    }catch(e){ return null; }
-  },
-  async saveTeamConfig(cfg){
-    try{
-      await fetch(GOOGLE_SCRIPT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: "saveConfig", data: cfg })
-      });
-    }catch(e){
-      console.error("설정 저장 실패:", e);
     }
   }
 };
@@ -416,16 +394,20 @@ function renderAdminLogin(){
    군집화 알고리즘
    ---------------------------------------------------------------------
    각 학생 = 8차원 벡터 [g_horror, g_battle, g_sports, g_leisure, t_intensity, t_action, t_compete, t_world]
-   1) 4개 장르 점수 + 교사가 지정한 "장르별 목표 인원수(가중치)"를 이용해 1차 장르를 배정한다.
-      - 단순 최댓값이 아니라, (학생의 장르 점수) - (해당 장르의 현재 배정 인원 압력)을 반영한
-        그리디 배정으로 목표 인원수에 가깝게 맞춘다.
-   2) 같은 장르로 배정된 학생들 내에서, 4개 성향축(intensity, action, compete, world) 벡터의
-      유클리드 거리를 기준으로 그리디 병합하여 3인 팀을 구성한다.
-   3) 22명 = 7팀(3명) + 1팀(4명). 4명 팀은 전체 학생 중 평균 유사도(평균 거리)가 가장 낮은
-      (=가장 유사한) 팀에 가장 가까운 잔여 학생 1명을 추가하는 방식으로 구성한다.
+   1) 장르를 미리 강제 배정하지 않는다. 8차원 벡터 전체의 유클리드 거리를 기준으로
+      그리디 최근접 병합을 통해 처음부터 3인 팀을 구성한다.
+      -> 같은 장르를 골랐어도(예: 둘 다 "공포") 성향(자극 강도·행동 양식·경쟁 지향·세계관)이
+         다르면 서로 다른 팀으로 자연스럽게 갈라진다.
+   2) 22명 = 7팀(3명) + 1팀(4명). 남는 학생(보통 1~3명)은 이미 구성된 팀 중
+      평균 거리가 가장 가까운(=가장 유사한) 팀에 흡수되어 4인 팀이 된다.
+   3) 팀이 구성된 뒤, 그 팀 멤버들의 장르 점수 평균이 가장 높은 장르를 "대표 장르"로
+      라벨링한다. 이건 배정 기준이 아니라 결과를 보여주기 위한 후처리 설명이다.
    ========================================================================= */
-function vecTrait(ans){
-  return [ans.t_intensity, ans.t_action, ans.t_compete, ans.t_world];
+function vecFull(ans){
+  return [
+    ans.g_horror, ans.g_battle, ans.g_sports, ans.g_leisure,
+    ans.t_intensity, ans.t_action, ans.t_compete, ans.t_world
+  ];
 }
 function dist(a, b){
   let s = 0;
@@ -433,115 +415,58 @@ function dist(a, b){
   return Math.sqrt(s);
 }
 
-function assignGenres(students, targetCounts){
-  // targetCounts: {horror:N, battle:N, sports:N, leisure:N} 합 = students.length
-  const remaining = {...targetCounts};
-  const result = {}; // studentKey -> genreKey
-
-  // 학생별로 가장 선호하는 장르 순서를 만든다 (점수 내림차순)
-  const prefOrder = students.map(s => {
-    const order = GENRES.map(g => ({ key:g.key, score:s.answers["g_"+g.key] }))
-      .sort((a,b) => b.score - a.score);
-    return { studentKey:s.studentKey, order };
-  });
-
-  // 라운드 로빈: 모든 학생이 1지망 점수 기준 내림차순으로 정렬된 큐를 순회하며,
-  // 1지망 장르에 여유가 있으면 배정, 없으면 다음 지망으로.
-  const queue = students.map(s => s.studentKey)
-    .sort((a,b) => {
-      const sa = students.find(x=>x.studentKey===a);
-      const sb = students.find(x=>x.studentKey===b);
-      const maxA = Math.max(...GENRES.map(g=>sa.answers["g_"+g.key]));
-      const maxB = Math.max(...GENRES.map(g=>sb.answers["g_"+g.key]));
-      return maxB - maxA; // 선호가 뚜렷한 학생 먼저 배정
-    });
-
-  queue.forEach(key => {
-    const pref = prefOrder.find(p => p.studentKey === key).order;
-    for(const choice of pref){
-      if(remaining[choice.key] > 0){
-        result[key] = choice.key;
-        remaining[choice.key]--;
-        return;
-      }
-    }
-    // 모든 장르가 다 찼을 경우 (이론상 합계가 맞으면 발생 안함) 가장 여유 있는 장르에 배정
-    const fallback = Object.keys(remaining).sort((a,b)=>remaining[b]-remaining[a])[0];
-    result[key] = fallback;
-    remaining[fallback]--;
-  });
-
-  return result;
-}
-
-function clusterWithinGenre(studentsInGenre){
-  // 그리디 최근접 병합으로 3인조 그룹 생성 (나머지는 호출부에서 처리)
-  const pool = studentsInGenre.map(s => ({
+function clusterAll(students){
+  const pool = students.map(s => ({
     studentKey: s.studentKey, name: s.name, num: s.num,
-    vec: vecTrait(s.answers)
+    vec: vecFull(s.answers), answers: s.answers
   }));
   const groups = [];
 
   while(pool.length >= 3){
-    // 시드: 풀에서 첫 학생
     const seed = pool.shift();
-    // 가장 가까운 2명을 찾는다
     pool.sort((a,b) => dist(seed.vec,a.vec) - dist(seed.vec,b.vec));
     const m1 = pool.shift();
     const m2 = pool.shift();
     groups.push([seed, m1, m2]);
   }
-  // 남는 사람(0,1,2명)은 leftover로 반환
   return { groups, leftover: pool };
 }
 
-function buildTeams(students, targetCounts, extraTeamSize){
-  const totalTarget = Object.values(targetCounts).reduce((a,b)=>a+b,0);
-  if(totalTarget !== students.length){
-    // 비율이 안 맞으면 자동 보정 (마지막 장르에 차이만큼 가감)
-    const diff = students.length - totalTarget;
-    const lastKey = GENRES[GENRES.length-1].key;
-    targetCounts[lastKey] = (targetCounts[lastKey]||0) + diff;
-  }
-
-  const genreAssign = assignGenres(students, {...targetCounts});
-
-  const byGenre = {};
-  GENRES.forEach(g => byGenre[g.key] = []);
-  students.forEach(s => {
-    const g = genreAssign[s.studentKey];
-    byGenre[g].push(s);
-  });
-
-  let allGroups = [];
-  let allLeftover = [];
-
+function labelDominantGenre(team){
+  const genreAvg = {};
   GENRES.forEach(g => {
-    const { groups, leftover } = clusterWithinGenre(byGenre[g.key]);
-    groups.forEach(grp => allGroups.push({ genre:g.key, members:grp }));
-    allLeftover.push(...leftover.map(s => ({...s, genre:g.key})));
+    genreAvg[g.key] = team.members.reduce((s,m)=>s+m.answers["g_"+g.key],0) / team.members.length;
   });
+  const top = Object.entries(genreAvg).sort((a,b)=>b[1]-a[1])[0];
+  team.genre = top[0];
+  team.genreAvg = genreAvg;
+}
 
-  // 남는 학생들(보통 1~3명)을 가장 가까운(평균 거리가 가장 작은) 팀에 추가해서 4인 팀 한 개로 만든다.
-  // extraTeamSize(보통 4)에 도달할 때까지 leftover들을 가장 가까운 팀에 흡수.
+function buildTeams(students, extraTeamSize){
+  const { groups, leftover } = clusterAll(students);
+  let allGroups = groups.map(grp => ({ members: grp }));
+  let allLeftover = [...leftover];
+
+  // 남는 학생들을 가장 가까운(평균 거리가 가장 작은) 팀에 추가해서 4인 팀 한 개로 만든다.
   while(allLeftover.length > 0){
-    const leftover = allLeftover.shift();
-    // 아직 4명이 안 된 팀들 중, leftover와 평균 거리가 가장 작은 팀을 찾는다.
-    let bestTeamIdx = -1, bestDist = Infinity;
+    const left = allLeftover.shift();
+    let bestIdx = -1, bestDist = Infinity;
     allGroups.forEach((team, idx) => {
       if(team.members.length >= extraTeamSize) return;
-      const avgD = team.members.reduce((sum,m) => sum + dist(m.vec, leftover.vec), 0) / team.members.length;
-      if(avgD < bestDist){ bestDist = avgD; bestTeamIdx = idx; }
+      const avgD = team.members.reduce((sum,m) => sum + dist(m.vec, left.vec), 0) / team.members.length;
+      if(avgD < bestDist){ bestDist = avgD; bestIdx = idx; }
     });
-    if(bestTeamIdx >= 0){
-      allGroups[bestTeamIdx].members.push(leftover);
+    if(bestIdx >= 0){
+      allGroups[bestIdx].members.push(left);
     }else{
       // 모든 팀이 이미 extraTeamSize에 도달한 예외 상황: 새 팀으로 분리
-      allGroups.push({ genre: leftover.genre, members:[leftover] });
+      allGroups.push({ members:[left] });
     }
   }
 
-  return { teams: allGroups, genreAssign };
+  allGroups.forEach(labelDominantGenre);
+
+  return { teams: allGroups };
 }
 
 /* =========================================================================
@@ -549,7 +474,6 @@ function buildTeams(students, targetCounts, extraTeamSize){
    ========================================================================= */
 let CURRENT_RESPONSES = [];
 let CURRENT_TEAMS = null;
-let CURRENT_TARGETS = { horror:7, battle:6, sports:3, leisure:6 }; // 기본값, 합=22
 
 async function renderAdminDashboard(){
   app.innerHTML = `
@@ -566,13 +490,11 @@ async function renderAdminDashboard(){
 
       <div class="tabs">
         <div class="tab active" data-tab="responses">학생 응답</div>
-        <div class="tab" data-tab="config">팀 배정 설정</div>
         <div class="tab" data-tab="teams">팀 배정 결과</div>
         <div class="tab" data-tab="viz">시각화</div>
       </div>
 
       <div class="tab-panel active" id="panel-responses"></div>
-      <div class="tab-panel" id="panel-config"></div>
       <div class="tab-panel" id="panel-teams"></div>
       <div class="tab-panel" id="panel-viz"></div>
     </div>
@@ -589,13 +511,10 @@ async function renderAdminDashboard(){
     };
   });
 
-  const savedCfg = await StorageAPI.getTeamConfig();
-  if(savedCfg && savedCfg.targets) CURRENT_TARGETS = savedCfg.targets;
-
   await loadAndRenderAll();
 
   // 자동 새로고침: 구글 시트는 실시간 알림이 없으므로 10초마다 응답 현황만 폴링한다.
-  // "학생 응답" 탭이 보이는 동안에만 화면을 갱신해 설정 탭 입력 중인 슬라이더를 건드리지 않는다.
+  // "학생 응답" 탭이 보이는 동안에만 화면을 갱신한다.
   setInterval(async () => {
     const responsesTabActive = document.querySelector('.tab[data-tab="responses"]')?.classList.contains("active");
     CURRENT_RESPONSES = await StorageAPI.getResponses();
@@ -608,7 +527,6 @@ async function loadAndRenderAll(){
   CURRENT_RESPONSES = await StorageAPI.getResponses();
   renderStatGrid();
   renderResponsesPanel();
-  renderConfigPanel();
   renderTeamsPanel();
 }
 
@@ -662,93 +580,53 @@ function renderResponsesPanel(){
   `;
 }
 
-function renderConfigPanel(){
-  const panel = document.getElementById("panel-config");
-  const total = CURRENT_RESPONSES.length || 22;
-  panel.innerHTML = `
-    <p class="sub">장르별 목표 인원수를 조절하세요. 합계가 응답 학생 수와 같아야 합니다. 군집화는 이 목표치에 맞춰 1차 장르를 배정한 뒤, 같은 장르 안에서 성향이 비슷한 학생끼리 3명씩(1팀은 4명) 묶습니다.</p>
-    ${GENRES.map(g => `
-      <div class="slider-row">
-        <label style="color:${g.color}">${g.label}</label>
-        <input type="range" min="0" max="${total}" step="1" value="${CURRENT_TARGETS[g.key]}" id="slider-${g.key}">
-        <span class="val" id="val-${g.key}">${CURRENT_TARGETS[g.key]}</span>
-      </div>
-    `).join("")}
-    <p style="font-size:13px; margin-top:6px;">합계: <strong id="sum-val">-</strong> / 학생 수: <strong>${total}</strong></p>
-    <div class="err" id="cfg-err" style="display:none;">합계가 학생 수와 일치해야 팀 배정을 실행할 수 있어요.</div>
-    <button class="btn-primary" id="run-btn" style="margin-top:10px;">이 설정으로 팀 배정 실행</button>
-  `;
-
-  function updateSum(){
-    const sum = GENRES.reduce((s,g) => s + parseInt(document.getElementById("slider-"+g.key).value), 0);
-    document.getElementById("sum-val").textContent = sum;
-    document.getElementById("sum-val").style.color = (sum === total) ? "var(--success)" : "var(--danger)";
-  }
-
-  GENRES.forEach(g => {
-    const slider = document.getElementById("slider-"+g.key);
-    slider.oninput = () => {
-      document.getElementById("val-"+g.key).textContent = slider.value;
-      CURRENT_TARGETS[g.key] = parseInt(slider.value);
-      updateSum();
-    };
-  });
-  updateSum();
-
-  document.getElementById("run-btn").onclick = async () => {
-    const sum = GENRES.reduce((s,g) => s + CURRENT_TARGETS[g.key], 0);
-    if(sum !== total){
-      document.getElementById("cfg-err").style.display = "block";
-      return;
-    }
-    document.getElementById("cfg-err").style.display = "none";
-    await StorageAPI.saveTeamConfig({ targets: CURRENT_TARGETS });
-    runClustering();
-    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
-    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-    document.querySelector('.tab[data-tab="teams"]').classList.add("active");
-    document.getElementById("panel-teams").classList.add("active");
-  };
-}
-
 function runClustering(){
   if(CURRENT_RESPONSES.length < 3){
     CURRENT_TEAMS = null;
     return;
   }
-  const result = buildTeams(CURRENT_RESPONSES, {...CURRENT_TARGETS}, 4);
-  CURRENT_TEAMS = result;
+  CURRENT_TEAMS = buildTeams(CURRENT_RESPONSES, 4);
   renderTeamsPanel();
 }
 
 function renderTeamsPanel(){
   const panel = document.getElementById("panel-teams");
+
   if(!CURRENT_TEAMS){
-    panel.innerHTML = `<p class="sub">아직 팀 배정을 실행하지 않았습니다. \u2018팀 배정 설정\u2019 탭에서 장르별 목표 인원수를 확인한 뒤 \u2018팀 배정 실행\u2019을 눌러주세요.</p>`;
+    panel.innerHTML = `
+      <p class="sub">학생 응답 8개 항목(선호 장르 4개 + 성향 4축)을 종합해 성향이 비슷한 학생끼리 자동으로 묶습니다. 장르는 결과를 설명하기 위해 참고로만 표시됩니다.</p>
+      <button class="btn-primary" id="run-btn">팀 배정 실행</button>
+    `;
+    document.getElementById("run-btn").onclick = runClustering;
     return;
   }
+
   const teams = CURRENT_TEAMS.teams;
   panel.innerHTML = `
-    <p class="sub">총 ${teams.length}개 팀이 구성되었습니다. (3인 팀 ${teams.filter(t=>t.members.length===3).length}개, 4인 팀 ${teams.filter(t=>t.members.length===4).length}개)</p>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+      <p class="sub" style="margin-bottom:0;">총 ${teams.length}개 팀 구성됨 (3인 팀 ${teams.filter(t=>t.members.length===3).length}개, 4인 팀 ${teams.filter(t=>t.members.length===4).length}개)</p>
+      <button class="btn-ghost small-btn" id="rerun-btn"><i class="ti ti-refresh" style="font-size:13px; vertical-align:-2px;"></i> 다시 배정</button>
+    </div>
     ${teams.map((team, i) => {
       const g = GENRES.find(x=>x.key===team.genre);
       return `
       <div class="team-card">
         <div class="team-head">
           <span class="team-title">팀 ${i+1}</span>
-          <span class="pill-genre" style="background:${g.light}; color:${g.color}">${g.label}</span>
+          <span class="pill-genre" style="background:${g.light}; color:${g.color}">${g.label} 성향 위주</span>
           <span class="team-meta">${team.members.length}명</span>
         </div>
         ${team.members.map(m => `
           <div class="member-row">
             <span><span class="member-name">${m.num}번 ${m.name}</span></span>
-            <span class="member-genre">강도 ${m.vec[0]} · 행동 ${m.vec[1]} · 경쟁 ${m.vec[2]} · 세계관 ${m.vec[3]}</span>
+            <span class="member-genre">강도 ${m.vec[4]} · 행동 ${m.vec[5]} · 경쟁 ${m.vec[6]} · 세계관 ${m.vec[7]}</span>
           </div>
         `).join("")}
       </div>
     `;
     }).join("")}
   `;
+  document.getElementById("rerun-btn").onclick = runClustering;
 }
 
 /* =========================================================================
@@ -785,7 +663,7 @@ function renderVizPanel(){
     CURRENT_TEAMS.teams.forEach(team => {
       if(team.genre !== g.key) return;
       team.members.forEach(m => {
-        points.push({ x:m.vec[0], y:m.vec[1], label:`${m.num}번 ${m.name}` });
+        points.push({ x:m.vec[4], y:m.vec[5], label:`${m.num}번 ${m.name}` });
       });
     });
     return {
@@ -817,8 +695,8 @@ function renderVizPanel(){
 
   const barCtx = document.getElementById("bar-canvas").getContext("2d");
   const teamLabels = CURRENT_TEAMS.teams.map((t,i)=>`팀${i+1}(${GENRES.find(g=>g.key===t.genre).label})`);
-  const avgCompete = CURRENT_TEAMS.teams.map(t => avg(t.members.map(m=>m.vec[2])));
-  const avgWorld = CURRENT_TEAMS.teams.map(t => avg(t.members.map(m=>m.vec[3])));
+  const avgCompete = CURRENT_TEAMS.teams.map(t => avg(t.members.map(m=>m.vec[6])));
+  const avgWorld = CURRENT_TEAMS.teams.map(t => avg(t.members.map(m=>m.vec[7])));
 
   if(window.__barChart) window.__barChart.destroy();
   window.__barChart = new Chart(barCtx, {
