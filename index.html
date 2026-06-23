@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VR 체험 성향 설문</title>
+<style>
+  :root{
+    --bg:#f7f7f5; --card:#ffffff; --border:#e3e1da; --border2:#d4d1c7;
+    --text:#222220; --text2:#5f5e5a; --text3:#8a8980;
+    --accent:#534ab7; --accent-light:#eeedfe; --accent-dark:#3c3489;
+    --danger:#a32d2d; --danger-light:#fcebeb;
+    --success:#0f6e56; --success-light:#e1f5ee;
+    --radius-md:8px; --radius-lg:14px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+    line-height:1.6;
+  }
+  .wrap{max-width:640px; margin:0 auto; padding:32px 20px 80px;}
+  .center-wrap{min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;}
+  h1{font-size:22px; font-weight:600; margin:0 0 6px;}
+  h2{font-size:18px; font-weight:600; margin:0 0 10px;}
+  p.sub{color:var(--text2); font-size:14px; margin:0 0 28px;}
+  .card{
+    background:var(--card); border:1px solid var(--border); border-radius:var(--radius-lg);
+    padding:28px 24px; box-shadow:0 1px 2px rgba(0,0,0,0.03);
+  }
+  label{display:block; font-size:14px; font-weight:600; color:var(--text2); margin-bottom:6px;}
+  input[type=text], input[type=number], input[type=password]{
+    width:100%; padding:11px 14px; border:1px solid var(--border2); border-radius:var(--radius-md);
+    font-size:16px; margin-bottom:16px; background:#fff; color:var(--text);
+  }
+  input:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-light);}
+  button{
+    border:none; border-radius:var(--radius-md); padding:13px 22px; font-size:15px; font-weight:600;
+    cursor:pointer; transition:opacity .15s, transform .1s;
+  }
+  button:active{transform:scale(0.98);}
+  .btn-primary{background:var(--accent); color:#fff; width:100%;}
+  .btn-primary:hover{opacity:.92;}
+  .btn-primary:disabled{background:#cfcde8; cursor:not-allowed;}
+  .btn-ghost{background:transparent; border:1px solid var(--border2); color:var(--text2);}
+  .btn-ghost:hover{background:var(--bg);}
+  .progress-bar{height:6px; background:var(--border); border-radius:3px; overflow:hidden; margin-bottom:28px;}
+  .progress-fill{height:100%; background:var(--accent); transition:width .3s ease;}
+  .q-step{display:none;}
+  .q-step.active{display:block;}
+  .q-eyebrow{font-size:12px; font-weight:700; letter-spacing:.04em; color:var(--accent); text-transform:uppercase; margin-bottom:8px;}
+  .q-text{font-size:19px; font-weight:600; margin-bottom:4px; line-height:1.5;}
+  .q-desc{font-size:14px; color:var(--text2); margin-bottom:28px;}
+  .likert-row{display:flex; justify-content:space-between; gap:6px; margin-bottom:10px;}
+  .likert-opt{
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:8px;
+    padding:14px 4px 10px; border:1.5px solid var(--border2); border-radius:var(--radius-md);
+    cursor:pointer; transition:.15s; background:#fff;
+  }
+  .likert-opt:hover{border-color:var(--accent); background:var(--accent-light);}
+  .likert-opt.sel{border-color:var(--accent); background:var(--accent); }
+  .likert-num{font-size:18px; font-weight:700; color:var(--text);}
+  .likert-opt.sel .likert-num{color:#fff;}
+  .likert-caption{font-size:10.5px; color:var(--text3); text-align:center;}
+  .likert-opt.sel .likert-caption{color:#e6e3fa;}
+  .anchor-row{display:flex; justify-content:space-between; font-size:12px; color:var(--text3); margin-top:4px;}
+  .nav-row{display:flex; justify-content:space-between; margin-top:32px; gap:12px;}
+  .nav-row button{flex:1;}
+  .step-count{text-align:right; font-size:13px; color:var(--text3); margin-bottom:8px;}
+  .done-icon{width:56px;height:56px;border-radius:50%;background:var(--success-light);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;}
+  .err{color:var(--danger); font-size:13px; margin-top:-8px; margin-bottom:14px; display:none;}
+  /* admin */
+  .admin-header{display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:10px;}
+  table{width:100%; border-collapse:collapse; font-size:13px; background:#fff;}
+  th, td{padding:8px 10px; border-bottom:1px solid var(--border); text-align:left; white-space:nowrap;}
+  th{background:var(--bg); font-weight:600; color:var(--text2); position:sticky; top:0;}
+  .tbl-wrap{overflow-x:auto; border:1px solid var(--border); border-radius:var(--radius-md); margin-bottom:28px;}
+  .badge{display:inline-block; padding:2px 9px; border-radius:20px; font-size:12px; font-weight:600;}
+  .tabs{display:flex; gap:6px; margin-bottom:20px; border-bottom:1px solid var(--border); flex-wrap:wrap;}
+  .tab{padding:10px 16px; cursor:pointer; font-size:14px; font-weight:600; color:var(--text2); border-bottom:2px solid transparent;}
+  .tab.active{color:var(--accent); border-bottom-color:var(--accent);}
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block;}
+  .stat-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:24px;}
+  .stat-card{background:var(--bg); border-radius:var(--radius-md); padding:14px 16px;}
+  .stat-label{font-size:12px; color:var(--text2); margin-bottom:4px;}
+  .stat-val{font-size:22px; font-weight:700;}
+  .team-card{background:#fff; border:1px solid var(--border); border-radius:var(--radius-lg); padding:16px 18px; margin-bottom:12px;}
+  .team-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px;}
+  .team-title{font-size:15px; font-weight:700;}
+  .team-meta{font-size:12px; color:var(--text2);}
+  .member-row{display:flex; justify-content:space-between; padding:6px 0; font-size:14px; border-top:1px solid var(--bg);}
+  .member-row:first-of-type{border-top:none;}
+  .member-name{font-weight:600;}
+  .member-genre{font-size:12px; color:var(--text2);}
+  .slider-row{display:flex; align-items:center; gap:10px; margin-bottom:10px;}
+  .slider-row label{flex:0 0 110px; font-size:13px; margin:0; font-weight:600; color:var(--text2);}
+  .slider-row input[type=range]{flex:1;}
+  .slider-row .val{flex:0 0 26px; text-align:right; font-size:13px; font-weight:700;}
+  canvas{max-width:100%;}
+  .small-btn{font-size:12px; padding:6px 12px;}
+  .lock-icon{width:48px;height:48px;border-radius:50%;background:var(--accent-light);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;}
+  .footer-note{font-size:12px; color:var(--text3); text-align:center; margin-top:18px;}
+  .pill-genre{font-size:11px; padding:2px 8px; border-radius:12px; font-weight:600;}
+  .legend{display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--text2); margin-bottom:14px;}
+  .legend-dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px;}
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+
+<script>
+/* =========================================================================
+   ⚠️ 여기에 본인의 Google Apps Script 웹앱 URL을 붙여넣으세요.
+   구글 시트 > 확장 프로그램 > Apps Script에 google_apps_script_code.gs 내용을
+   붙여넣고, "배포 > 새 배포 > 웹 앱"으로 배포한 뒤 나오는 URL입니다.
+   끝이 보통 "/exec" 로 끝납니다.
+   ========================================================================= */
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyQFl5RYS3t9KDDDysnkU8aAN7IYzSAKT6XUPZ5snUbNAVD7QScLGm5CIXFkoTnKEsCtg/exec";
+
+/* =========================================================================
+   상수 / 설정
+   ========================================================================= */
+const ADMIN_PASSWORD = "1870";
+
+const GENRES = [
+  { key:"horror",  label:"공포",        color:"#a32d2d", light:"#fcebeb" },
+  { key:"battle",  label:"배틀(전투)",   color:"#993c1d", light:"#faece7" },
+  { key:"sports",  label:"스포츠·레이싱", color:"#185fa5", light:"#e6f1fb" },
+  { key:"leisure", label:"여가·리듬",    color:"#0f6e56", light:"#e1f5ee" }
+];
+
+// 8문항: 장르 4개(1~5 선호도) + 성향 4축(1~5)
+const QUESTIONS = [
+  { id:"g_horror",  type:"genre", genre:"horror",
+    text:"나는 \u2018공포(귀신의 집, 좀비, 흉가 탐험 등)\u2019 체험이 좋다.",
+    desc:"평소 이 장르를 얼마나 좋아하는지 솔직하게 표시해 주세요.",
+    lo:"전혀 안 좋아함", hi:"매우 좋아함" },
+  { id:"g_battle",  type:"genre", genre:"battle",
+    text:"나는 \u2018배틀(전투, 슈팅, 격투)\u2019 체험이 좋다.",
+    desc:"평소 이 장르를 얼마나 좋아하는지 솔직하게 표시해 주세요.",
+    lo:"전혀 안 좋아함", hi:"매우 좋아함" },
+  { id:"g_sports",  type:"genre", genre:"sports",
+    text:"나는 \u2018스포츠·레이싱(운전, 공놀이 등)\u2019 체험이 좋다.",
+    desc:"평소 이 장르를 얼마나 좋아하는지 솔직하게 표시해 주세요.",
+    lo:"전혀 안 좋아함", hi:"매우 좋아함" },
+  { id:"g_leisure", type:"genre", genre:"leisure",
+    text:"나는 \u2018여가·리듬(미용실, 리듬 게임 등)\u2019 체험이 좋다.",
+    desc:"평소 이 장르를 얼마나 좋아하는지 솔직하게 표시해 주세요.",
+    lo:"전혀 안 좋아함", hi:"매우 좋아함" },
+  { id:"t_intensity", type:"trait", axis:"intensity",
+    text:"나는 잔잔하고 편안한 체험보다, 가슴이 철렁하고 자극이 강한 체험이 좋다.",
+    desc:"자극의 세기에 대한 선호를 표시해 주세요.",
+    lo:"잔잔한 게 좋다", hi:"강한 자극이 좋다" },
+  { id:"t_action", type:"trait", axis:"action",
+    text:"나는 주변을 천천히 살피고 둘러보는 것보다, 직접 부수고 공격하는 활동이 좋다.",
+    desc:"체험 중 내가 주로 하고 싶은 행동 방식을 표시해 주세요.",
+    lo:"관찰·탐색이 좋다", hi:"파괴·액션이 좋다" },
+  { id:"t_compete", type:"trait", axis:"compete",
+    text:"나는 혼자 즐기거나 친구와 협동하는 것보다, 점수나 순위로 경쟁해서 이기는 게 좋다.",
+    desc:"승부와 경쟁에 대한 선호를 표시해 주세요.",
+    lo:"경쟁은 신경 안 씀", hi:"이기는 게 중요함" },
+  { id:"t_world", type:"trait", axis:"world",
+    text:"나는 현실에서 해볼 수 있는 것(운전, 스포츠 등)보다, 현실에는 없는 상상 속 세계(귀신, 마법 등)가 더 끌린다.",
+    desc:"선호하는 세계관에 대해 표시해 주세요.",
+    lo:"현실적인 게 좋다", hi:"상상 속 세계가 좋다" },
+];
+
+const LIKERT_CAPTIONS = ["전혀\n아니다","아니다","보통","그렇다","매우\n그렇다"];
+
+/* =========================================================================
+   저장소 헬퍼 (Google Apps Script 웹앱 호출 래퍼)
+   ---------------------------------------------------------------------
+   - 학생 응답: POST { action:"saveResponse", data:{...} } -> 구글 시트 responses 탭에 한 줄 추가/갱신
+   - 응답 조회: GET ?action=getResponses -> 시트의 모든 응답을 배열로 반환
+   - 설정 조회/저장: getConfig / saveConfig -> 시트의 config 탭
+   주의: Apps Script 웹앱은 POST 시 응답 헤더에 CORS가 자동으로 붙지 않는 경우가 있어
+   "no-cors" 모드로 보내는 방법도 있지만, 그러면 응답을 읽을 수 없다.
+   여기서는 Apps Script가 ContentService로 JSON을 반환하도록 만들어져 있어 일반 fetch로 충분하다.
+   ========================================================================= */
+const StorageAPI = {
+  async getResponses(){
+    try{
+      const res = await fetch(GOOGLE_SCRIPT_URL + "?action=getResponses");
+      if(!res.ok) throw new Error("HTTP " + res.status);
+      return await res.json();
+    }catch(e){
+      console.error("응답 불러오기 실패:", e);
+      return [];
+    }
+  },
+  async saveResponse(entry){
+    try{
+      const res = await fetch(GOOGLE_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" }, // Apps Script가 application/json preflight를 막는 경우가 있어 text/plain 사용
+        body: JSON.stringify({ action: "saveResponse", data: entry })
+      });
+      if(!res.ok) throw new Error("HTTP " + res.status);
+      const json = await res.json();
+      if(!json.ok) throw new Error(json.error || "저장 실패");
+      return json;
+    }catch(e){
+      console.error("응답 저장 실패:", e);
+      throw e;
+    }
+  },
+  async getTeamConfig(){
+    try{
+      const res = await fetch(GOOGLE_SCRIPT_URL + "?action=getConfig");
+      if(!res.ok) throw new Error("HTTP " + res.status);
+      const json = await res.json();
+      return json.targets ? json : null;
+    }catch(e){ return null; }
+  },
+  async saveTeamConfig(cfg){
+    try{
+      await fetch(GOOGLE_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "saveConfig", data: cfg })
+      });
+    }catch(e){
+      console.error("설정 저장 실패:", e);
+    }
+  }
+};
+
+/* =========================================================================
+   라우팅: ?admin=1 이면 관리자 진입 화면, 그 외에는 학생 설문
+   ========================================================================= */
+const params = new URLSearchParams(location.search);
+const isAdminRoute = params.get("admin") === "1";
+
+const app = document.getElementById("app");
+
+if(isAdminRoute){
+  renderAdminLogin();
+}else{
+  renderSurveyEntry();
+}
+
+/* =========================================================================
+   학생 설문 흐름
+   ========================================================================= */
+function renderSurveyEntry(){
+  app.innerHTML = `
+    <div class="center-wrap">
+      <div class="wrap" style="padding:0; max-width:420px;">
+        <div class="card">
+          <h1>VR 체험 성향 설문</h1>
+          <p class="sub">이름과 번호를 입력하고 설문을 시작해 주세요. 8개의 간단한 질문에 답하면 됩니다. (약 2분 소요)</p>
+          <label for="stu-name">이름</label>
+          <input type="text" id="stu-name" placeholder="예: 김민준" autocomplete="off">
+          <label for="stu-num">번호</label>
+          <input type="number" id="stu-num" placeholder="예: 7" min="1" max="40">
+          <div class="err" id="entry-err">이름과 번호를 모두 입력해 주세요.</div>
+          <button class="btn-primary" id="start-btn">설문 시작하기</button>
+        </div>
+        <div class="footer-note">교사용 관리자 화면은 <a href="?admin=1" style="color:var(--text3);">여기</a>로 접속하세요.</div>
+      </div>
+    </div>
+  `;
+  document.getElementById("start-btn").onclick = () => {
+    const name = document.getElementById("stu-name").value.trim();
+    const num = document.getElementById("stu-num").value.trim();
+    if(!name || !num){
+      document.getElementById("entry-err").style.display = "block";
+      return;
+    }
+    renderSurveyQuestions(name, num);
+  };
+}
+
+function renderSurveyQuestions(name, num){
+  const studentKey = `${num}_${name}`;
+  const answers = {};
+  let currentIdx = 0;
+
+  app.innerHTML = `
+    <div class="wrap">
+      <div class="step-count" id="step-count"></div>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+      <div class="card" id="q-card"></div>
+    </div>
+  `;
+
+  function renderQuestion(idx){
+    const q = QUESTIONS[idx];
+    document.getElementById("step-count").textContent = `${idx+1} / ${QUESTIONS.length}`;
+    document.getElementById("progress-fill").style.width = `${(idx)/QUESTIONS.length*100}%`;
+
+    const eyebrow = q.type === "genre" ? "선호 장르" : "성향";
+    const selected = answers[q.id];
+
+    const card = document.getElementById("q-card");
+    card.innerHTML = `
+      <div class="q-eyebrow">${eyebrow}</div>
+      <div class="q-text">${q.text}</div>
+      <div class="q-desc">${q.desc}</div>
+      <div class="likert-row" id="likert-row">
+        ${[1,2,3,4,5].map(v => `
+          <div class="likert-opt ${selected===v?'sel':''}" data-val="${v}">
+            <span class="likert-num">${v}</span>
+            <span class="likert-caption">${LIKERT_CAPTIONS[v-1].replace('\\n','<br>')}</span>
+          </div>
+        `).join("")}
+      </div>
+      <div class="anchor-row"><span>${q.lo}</span><span>${q.hi}</span></div>
+      <div class="nav-row">
+        <button class="btn-ghost" id="prev-btn" ${idx===0 ? "disabled style='visibility:hidden'":""}>이전</button>
+        <button class="btn-primary" id="next-btn" disabled>${idx===QUESTIONS.length-1 ? "제출하기":"다음"}</button>
+      </div>
+    `;
+
+    if(selected){
+      document.getElementById("next-btn").disabled = false;
+    }
+
+    card.querySelectorAll(".likert-opt").forEach(opt => {
+      opt.onclick = () => {
+        card.querySelectorAll(".likert-opt").forEach(o => o.classList.remove("sel"));
+        opt.classList.add("sel");
+        answers[q.id] = parseInt(opt.dataset.val);
+        document.getElementById("next-btn").disabled = false;
+      };
+    });
+
+    const prevBtn = document.getElementById("prev-btn");
+    if(idx > 0){
+      prevBtn.onclick = () => { currentIdx--; renderQuestion(currentIdx); };
+    }
+
+    document.getElementById("next-btn").onclick = async () => {
+      if(idx === QUESTIONS.length - 1){
+        await submitSurvey(name, num, studentKey, answers);
+      }else{
+        currentIdx++;
+        renderQuestion(currentIdx);
+      }
+    };
+  }
+
+  renderQuestion(0);
+}
+
+async function submitSurvey(name, num, studentKey, answers){
+  document.getElementById("q-card").innerHTML = `
+    <div style="text-align:center; padding:20px 0;">
+      <div class="done-icon"><i class="ti ti-loader" style="font-size:26px;color:var(--success);"></i></div>
+      <h2>제출 중입니다...</h2>
+    </div>
+  `;
+  document.getElementById("progress-fill").style.width = "100%";
+
+  const entry = {
+    studentKey, name, num: parseInt(num),
+    answers, submittedAt: new Date().toISOString()
+  };
+
+  try{
+    await StorageAPI.saveResponse(entry);
+    document.getElementById("q-card").innerHTML = `
+      <div style="text-align:center; padding:24px 0;">
+        <div class="done-icon"><i class="ti ti-check" style="font-size:28px;color:var(--success);"></i></div>
+        <h2>제출 완료!</h2>
+        <p class="sub" style="margin-bottom:0;">${name} (${num}번) 학생의 응답이 저장되었습니다.<br>창을 닫아도 됩니다.</p>
+      </div>
+    `;
+  }catch(e){
+    document.getElementById("q-card").innerHTML = `
+      <div style="text-align:center; padding:24px 0;">
+        <div class="done-icon" style="background:var(--danger-light);"><i class="ti ti-x" style="font-size:28px;color:var(--danger);"></i></div>
+        <h2>저장 중 오류가 발생했어요</h2>
+        <p class="sub">선생님께 알려주시고 다시 시도해 주세요.</p>
+        <button class="btn-primary" onclick="location.reload()">다시 시도</button>
+      </div>
+    `;
+  }
+}
+
+/* =========================================================================
+   관리자 로그인
+   ========================================================================= */
+function renderAdminLogin(){
+  app.innerHTML = `
+    <div class="center-wrap">
+      <div class="wrap" style="padding:0; max-width:380px;">
+        <div class="card">
+          <div class="lock-icon"><i class="ti ti-lock" style="font-size:22px;color:var(--accent);"></i></div>
+          <h1 style="text-align:center;">관리자 로그인</h1>
+          <p class="sub" style="text-align:center;">비밀번호를 입력해 주세요.</p>
+          <input type="password" id="pw-input" placeholder="비밀번호" inputmode="numeric">
+          <div class="err" id="pw-err">비밀번호가 올바르지 않습니다.</div>
+          <button class="btn-primary" id="pw-btn">입장하기</button>
+        </div>
+      </div>
+    </div>
+  `;
+  const tryLogin = () => {
+    const pw = document.getElementById("pw-input").value;
+    if(pw === ADMIN_PASSWORD){
+      renderAdminDashboard();
+    }else{
+      document.getElementById("pw-err").style.display = "block";
+    }
+  };
+  document.getElementById("pw-btn").onclick = tryLogin;
+  document.getElementById("pw-input").addEventListener("keydown", e => { if(e.key === "Enter") tryLogin(); });
+}
+
+/* =========================================================================
+   군집화 알고리즘
+   ---------------------------------------------------------------------
+   각 학생 = 8차원 벡터 [g_horror, g_battle, g_sports, g_leisure, t_intensity, t_action, t_compete, t_world]
+   1) 4개 장르 점수 + 교사가 지정한 "장르별 목표 인원수(가중치)"를 이용해 1차 장르를 배정한다.
+      - 단순 최댓값이 아니라, (학생의 장르 점수) - (해당 장르의 현재 배정 인원 압력)을 반영한
+        그리디 배정으로 목표 인원수에 가깝게 맞춘다.
+   2) 같은 장르로 배정된 학생들 내에서, 4개 성향축(intensity, action, compete, world) 벡터의
+      유클리드 거리를 기준으로 그리디 병합하여 3인 팀을 구성한다.
+   3) 22명 = 7팀(3명) + 1팀(4명). 4명 팀은 전체 학생 중 평균 유사도(평균 거리)가 가장 낮은
+      (=가장 유사한) 팀에 가장 가까운 잔여 학생 1명을 추가하는 방식으로 구성한다.
+   ========================================================================= */
+function vecTrait(ans){
+  return [ans.t_intensity, ans.t_action, ans.t_compete, ans.t_world];
+}
+function dist(a, b){
+  let s = 0;
+  for(let i=0;i<a.length;i++) s += (a[i]-b[i])**2;
+  return Math.sqrt(s);
+}
+
+function assignGenres(students, targetCounts){
+  // targetCounts: {horror:N, battle:N, sports:N, leisure:N} 합 = students.length
+  const remaining = {...targetCounts};
+  const result = {}; // studentKey -> genreKey
+
+  // 학생별로 가장 선호하는 장르 순서를 만든다 (점수 내림차순)
+  const prefOrder = students.map(s => {
+    const order = GENRES.map(g => ({ key:g.key, score:s.answers["g_"+g.key] }))
+      .sort((a,b) => b.score - a.score);
+    return { studentKey:s.studentKey, order };
+  });
+
+  // 라운드 로빈: 모든 학생이 1지망 점수 기준 내림차순으로 정렬된 큐를 순회하며,
+  // 1지망 장르에 여유가 있으면 배정, 없으면 다음 지망으로.
+  const queue = students.map(s => s.studentKey)
+    .sort((a,b) => {
+      const sa = students.find(x=>x.studentKey===a);
+      const sb = students.find(x=>x.studentKey===b);
+      const maxA = Math.max(...GENRES.map(g=>sa.answers["g_"+g.key]));
+      const maxB = Math.max(...GENRES.map(g=>sb.answers["g_"+g.key]));
+      return maxB - maxA; // 선호가 뚜렷한 학생 먼저 배정
+    });
+
+  queue.forEach(key => {
+    const pref = prefOrder.find(p => p.studentKey === key).order;
+    for(const choice of pref){
+      if(remaining[choice.key] > 0){
+        result[key] = choice.key;
+        remaining[choice.key]--;
+        return;
+      }
+    }
+    // 모든 장르가 다 찼을 경우 (이론상 합계가 맞으면 발생 안함) 가장 여유 있는 장르에 배정
+    const fallback = Object.keys(remaining).sort((a,b)=>remaining[b]-remaining[a])[0];
+    result[key] = fallback;
+    remaining[fallback]--;
+  });
+
+  return result;
+}
+
+function clusterWithinGenre(studentsInGenre){
+  // 그리디 최근접 병합으로 3인조 그룹 생성 (나머지는 호출부에서 처리)
+  const pool = studentsInGenre.map(s => ({
+    studentKey: s.studentKey, name: s.name, num: s.num,
+    vec: vecTrait(s.answers)
+  }));
+  const groups = [];
+
+  while(pool.length >= 3){
+    // 시드: 풀에서 첫 학생
+    const seed = pool.shift();
+    // 가장 가까운 2명을 찾는다
+    pool.sort((a,b) => dist(seed.vec,a.vec) - dist(seed.vec,b.vec));
+    const m1 = pool.shift();
+    const m2 = pool.shift();
+    groups.push([seed, m1, m2]);
+  }
+  // 남는 사람(0,1,2명)은 leftover로 반환
+  return { groups, leftover: pool };
+}
+
+function buildTeams(students, targetCounts, extraTeamSize){
+  const totalTarget = Object.values(targetCounts).reduce((a,b)=>a+b,0);
+  if(totalTarget !== students.length){
+    // 비율이 안 맞으면 자동 보정 (마지막 장르에 차이만큼 가감)
+    const diff = students.length - totalTarget;
+    const lastKey = GENRES[GENRES.length-1].key;
+    targetCounts[lastKey] = (targetCounts[lastKey]||0) + diff;
+  }
+
+  const genreAssign = assignGenres(students, {...targetCounts});
+
+  const byGenre = {};
+  GENRES.forEach(g => byGenre[g.key] = []);
+  students.forEach(s => {
+    const g = genreAssign[s.studentKey];
+    byGenre[g].push(s);
+  });
+
+  let allGroups = [];
+  let allLeftover = [];
+
+  GENRES.forEach(g => {
+    const { groups, leftover } = clusterWithinGenre(byGenre[g.key]);
+    groups.forEach(grp => allGroups.push({ genre:g.key, members:grp }));
+    allLeftover.push(...leftover.map(s => ({...s, genre:g.key})));
+  });
+
+  // 남는 학생들(보통 1~3명)을 가장 가까운(평균 거리가 가장 작은) 팀에 추가해서 4인 팀 한 개로 만든다.
+  // extraTeamSize(보통 4)에 도달할 때까지 leftover들을 가장 가까운 팀에 흡수.
+  while(allLeftover.length > 0){
+    const leftover = allLeftover.shift();
+    // 아직 4명이 안 된 팀들 중, leftover와 평균 거리가 가장 작은 팀을 찾는다.
+    let bestTeamIdx = -1, bestDist = Infinity;
+    allGroups.forEach((team, idx) => {
+      if(team.members.length >= extraTeamSize) return;
+      const avgD = team.members.reduce((sum,m) => sum + dist(m.vec, leftover.vec), 0) / team.members.length;
+      if(avgD < bestDist){ bestDist = avgD; bestTeamIdx = idx; }
+    });
+    if(bestTeamIdx >= 0){
+      allGroups[bestTeamIdx].members.push(leftover);
+    }else{
+      // 모든 팀이 이미 extraTeamSize에 도달한 예외 상황: 새 팀으로 분리
+      allGroups.push({ genre: leftover.genre, members:[leftover] });
+    }
+  }
+
+  return { teams: allGroups, genreAssign };
+}
+
+/* =========================================================================
+   관리자 대시보드
+   ========================================================================= */
+let CURRENT_RESPONSES = [];
+let CURRENT_TEAMS = null;
+let CURRENT_TARGETS = { horror:7, battle:6, sports:3, leisure:6 }; // 기본값, 합=22
+
+async function renderAdminDashboard(){
+  app.innerHTML = `
+    <div class="wrap" style="max-width:920px;">
+      <div class="admin-header">
+        <div>
+          <h1 style="margin-bottom:2px;">VR 체험 성향 설문 — 관리자</h1>
+          <p class="sub" style="margin-bottom:0;">학생 응답 현황과 팀 배정 결과를 확인합니다.</p>
+        </div>
+        <button class="btn-ghost small-btn" id="refresh-btn"><i class="ti ti-refresh" style="font-size:14px; vertical-align:-2px;"></i> 새로고침</button>
+      </div>
+
+      <div class="stat-grid" id="stat-grid"></div>
+
+      <div class="tabs">
+        <div class="tab active" data-tab="responses">학생 응답</div>
+        <div class="tab" data-tab="config">팀 배정 설정</div>
+        <div class="tab" data-tab="teams">팀 배정 결과</div>
+        <div class="tab" data-tab="viz">시각화</div>
+      </div>
+
+      <div class="tab-panel active" id="panel-responses"></div>
+      <div class="tab-panel" id="panel-config"></div>
+      <div class="tab-panel" id="panel-teams"></div>
+      <div class="tab-panel" id="panel-viz"></div>
+    </div>
+  `;
+
+  document.getElementById("refresh-btn").onclick = loadAndRenderAll;
+  document.querySelectorAll(".tab").forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      tab.classList.add("active");
+      document.getElementById("panel-"+tab.dataset.tab).classList.add("active");
+      if(tab.dataset.tab === "viz") renderVizPanel();
+    };
+  });
+
+  const savedCfg = await StorageAPI.getTeamConfig();
+  if(savedCfg && savedCfg.targets) CURRENT_TARGETS = savedCfg.targets;
+
+  await loadAndRenderAll();
+
+  // 자동 새로고침: 구글 시트는 실시간 알림이 없으므로 10초마다 응답 현황만 폴링한다.
+  // "학생 응답" 탭이 보이는 동안에만 화면을 갱신해 설정 탭 입력 중인 슬라이더를 건드리지 않는다.
+  setInterval(async () => {
+    const responsesTabActive = document.querySelector('.tab[data-tab="responses"]')?.classList.contains("active");
+    CURRENT_RESPONSES = await StorageAPI.getResponses();
+    renderStatGrid();
+    if(responsesTabActive) renderResponsesPanel();
+  }, 10000);
+}
+
+async function loadAndRenderAll(){
+  CURRENT_RESPONSES = await StorageAPI.getResponses();
+  renderStatGrid();
+  renderResponsesPanel();
+  renderConfigPanel();
+  renderTeamsPanel();
+}
+
+function renderStatGrid(){
+  const n = CURRENT_RESPONSES.length;
+  const genreCounts = {horror:0,battle:0,sports:0,leisure:0};
+  CURRENT_RESPONSES.forEach(r => {
+    const top = GENRES.map(g => ({key:g.key, score:r.answers["g_"+g.key]})).sort((a,b)=>b.score-a.score)[0];
+    genreCounts[top.key]++;
+  });
+  document.getElementById("stat-grid").innerHTML = `
+    <div class="stat-card"><div class="stat-label">전체 응답 수</div><div class="stat-val">${n} / 22</div></div>
+    ${GENRES.map(g => `
+      <div class="stat-card">
+        <div class="stat-label">${g.label} 1지망</div>
+        <div class="stat-val" style="color:${g.color}">${genreCounts[g.key]}명</div>
+      </div>
+    `).join("")}
+  `;
+}
+
+function renderResponsesPanel(){
+  const panel = document.getElementById("panel-responses");
+  if(CURRENT_RESPONSES.length === 0){
+    panel.innerHTML = `<p class="sub">아직 응답이 없습니다. 학생들이 설문 링크로 접속해 응답을 제출하면 이곳에 표시됩니다.</p>`;
+    return;
+  }
+  const sorted = [...CURRENT_RESPONSES].sort((a,b) => a.num - b.num);
+  panel.innerHTML = `
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>번호</th><th>이름</th>
+          ${GENRES.map(g=>`<th>${g.label}</th>`).join("")}
+          <th>자극강도</th><th>행동양식</th><th>경쟁지향</th><th>세계관</th>
+          <th>제출 시각</th>
+        </tr></thead>
+        <tbody>
+          ${sorted.map(r => `
+            <tr>
+              <td>${r.num}</td><td>${r.name}</td>
+              ${GENRES.map(g=>`<td>${r.answers["g_"+g.key]}</td>`).join("")}
+              <td>${r.answers.t_intensity}</td><td>${r.answers.t_action}</td>
+              <td>${r.answers.t_compete}</td><td>${r.answers.t_world}</td>
+              <td style="font-size:11px;color:var(--text3);">${new Date(r.submittedAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderConfigPanel(){
+  const panel = document.getElementById("panel-config");
+  const total = CURRENT_RESPONSES.length || 22;
+  panel.innerHTML = `
+    <p class="sub">장르별 목표 인원수를 조절하세요. 합계가 응답 학생 수와 같아야 합니다. 군집화는 이 목표치에 맞춰 1차 장르를 배정한 뒤, 같은 장르 안에서 성향이 비슷한 학생끼리 3명씩(1팀은 4명) 묶습니다.</p>
+    ${GENRES.map(g => `
+      <div class="slider-row">
+        <label style="color:${g.color}">${g.label}</label>
+        <input type="range" min="0" max="${total}" step="1" value="${CURRENT_TARGETS[g.key]}" id="slider-${g.key}">
+        <span class="val" id="val-${g.key}">${CURRENT_TARGETS[g.key]}</span>
+      </div>
+    `).join("")}
+    <p style="font-size:13px; margin-top:6px;">합계: <strong id="sum-val">-</strong> / 학생 수: <strong>${total}</strong></p>
+    <div class="err" id="cfg-err" style="display:none;">합계가 학생 수와 일치해야 팀 배정을 실행할 수 있어요.</div>
+    <button class="btn-primary" id="run-btn" style="margin-top:10px;">이 설정으로 팀 배정 실행</button>
+  `;
+
+  function updateSum(){
+    const sum = GENRES.reduce((s,g) => s + parseInt(document.getElementById("slider-"+g.key).value), 0);
+    document.getElementById("sum-val").textContent = sum;
+    document.getElementById("sum-val").style.color = (sum === total) ? "var(--success)" : "var(--danger)";
+  }
+
+  GENRES.forEach(g => {
+    const slider = document.getElementById("slider-"+g.key);
+    slider.oninput = () => {
+      document.getElementById("val-"+g.key).textContent = slider.value;
+      CURRENT_TARGETS[g.key] = parseInt(slider.value);
+      updateSum();
+    };
+  });
+  updateSum();
+
+  document.getElementById("run-btn").onclick = async () => {
+    const sum = GENRES.reduce((s,g) => s + CURRENT_TARGETS[g.key], 0);
+    if(sum !== total){
+      document.getElementById("cfg-err").style.display = "block";
+      return;
+    }
+    document.getElementById("cfg-err").style.display = "none";
+    await StorageAPI.saveTeamConfig({ targets: CURRENT_TARGETS });
+    runClustering();
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    document.querySelector('.tab[data-tab="teams"]').classList.add("active");
+    document.getElementById("panel-teams").classList.add("active");
+  };
+}
+
+function runClustering(){
+  if(CURRENT_RESPONSES.length < 3){
+    CURRENT_TEAMS = null;
+    return;
+  }
+  const result = buildTeams(CURRENT_RESPONSES, {...CURRENT_TARGETS}, 4);
+  CURRENT_TEAMS = result;
+  renderTeamsPanel();
+}
+
+function renderTeamsPanel(){
+  const panel = document.getElementById("panel-teams");
+  if(!CURRENT_TEAMS){
+    panel.innerHTML = `<p class="sub">아직 팀 배정을 실행하지 않았습니다. \u2018팀 배정 설정\u2019 탭에서 장르별 목표 인원수를 확인한 뒤 \u2018팀 배정 실행\u2019을 눌러주세요.</p>`;
+    return;
+  }
+  const teams = CURRENT_TEAMS.teams;
+  panel.innerHTML = `
+    <p class="sub">총 ${teams.length}개 팀이 구성되었습니다. (3인 팀 ${teams.filter(t=>t.members.length===3).length}개, 4인 팀 ${teams.filter(t=>t.members.length===4).length}개)</p>
+    ${teams.map((team, i) => {
+      const g = GENRES.find(x=>x.key===team.genre);
+      return `
+      <div class="team-card">
+        <div class="team-head">
+          <span class="team-title">팀 ${i+1}</span>
+          <span class="pill-genre" style="background:${g.light}; color:${g.color}">${g.label}</span>
+          <span class="team-meta">${team.members.length}명</span>
+        </div>
+        ${team.members.map(m => `
+          <div class="member-row">
+            <span><span class="member-name">${m.num}번 ${m.name}</span></span>
+            <span class="member-genre">강도 ${m.vec[0]} · 행동 ${m.vec[1]} · 경쟁 ${m.vec[2]} · 세계관 ${m.vec[3]}</span>
+          </div>
+        `).join("")}
+      </div>
+    `;
+    }).join("")}
+  `;
+}
+
+/* =========================================================================
+   시각화 (Chart.js 산점도: 자극강도 x 행동양식, 점 색 = 장르, 팀 경계는 텍스트로 보조 설명)
+   ========================================================================= */
+let vizChartInstance = null;
+
+function renderVizPanel(){
+  const panel = document.getElementById("panel-viz");
+  if(!CURRENT_TEAMS || CURRENT_RESPONSES.length === 0){
+    panel.innerHTML = `<p class="sub">팀 배정을 먼저 실행하면 시각화를 볼 수 있어요.</p>`;
+    return;
+  }
+
+  panel.innerHTML = `
+    <div class="legend">
+      ${GENRES.map(g => `<span><span class="legend-dot" style="background:${g.color}"></span>${g.label}</span>`).join("")}
+    </div>
+    <p class="sub" style="margin-bottom:8px;">가로축: 자극 강도(소프트코어 ↔ 하드코어) · 세로축: 행동 양식(관찰·탐색 ↔ 파괴·액션). 점에 마우스를 올리면 이름이 표시됩니다.</p>
+    <div style="position:relative; height:380px; margin-bottom:24px;">
+      <canvas id="scatter-canvas"></canvas>
+    </div>
+    <p class="sub" style="margin-bottom:8px;">팀별 평균 성향 비교 (경쟁지향 · 세계관)</p>
+    <div style="position:relative; height:320px;">
+      <canvas id="bar-canvas"></canvas>
+    </div>
+  `;
+
+  const genreColorMap = {};
+  GENRES.forEach(g => genreColorMap[g.key] = g.color);
+
+  const datasets = GENRES.map(g => {
+    const points = [];
+    CURRENT_TEAMS.teams.forEach(team => {
+      if(team.genre !== g.key) return;
+      team.members.forEach(m => {
+        points.push({ x:m.vec[0], y:m.vec[1], label:`${m.num}번 ${m.name}` });
+      });
+    });
+    return {
+      label: g.label,
+      data: points,
+      backgroundColor: g.color,
+      pointRadius: 7,
+      pointHoverRadius: 9
+    };
+  });
+
+  if(vizChartInstance) vizChartInstance.destroy();
+  const ctx = document.getElementById("scatter-canvas").getContext("2d");
+  vizChartInstance = new Chart(ctx, {
+    type: "scatter",
+    data: { datasets },
+    options: {
+      maintainAspectRatio:false,
+      scales:{
+        x:{ min:0.5, max:5.5, title:{display:true, text:"자극 강도"}, ticks:{stepSize:1} },
+        y:{ min:0.5, max:5.5, title:{display:true, text:"행동 양식"}, ticks:{stepSize:1} }
+      },
+      plugins:{
+        legend:{ position:"bottom", labels:{boxWidth:10, font:{size:11}} },
+        tooltip:{ callbacks:{ label: c => c.raw.label } }
+      }
+    }
+  });
+
+  const barCtx = document.getElementById("bar-canvas").getContext("2d");
+  const teamLabels = CURRENT_TEAMS.teams.map((t,i)=>`팀${i+1}(${GENRES.find(g=>g.key===t.genre).label})`);
+  const avgCompete = CURRENT_TEAMS.teams.map(t => avg(t.members.map(m=>m.vec[2])));
+  const avgWorld = CURRENT_TEAMS.teams.map(t => avg(t.members.map(m=>m.vec[3])));
+
+  if(window.__barChart) window.__barChart.destroy();
+  window.__barChart = new Chart(barCtx, {
+    type:"bar",
+    data:{
+      labels: teamLabels,
+      datasets:[
+        { label:"경쟁지향 평균", data: avgCompete, backgroundColor:"#534ab7" },
+        { label:"세계관(상상↑) 평균", data: avgWorld, backgroundColor:"#1d9e75" }
+      ]
+    },
+    options:{
+      maintainAspectRatio:false,
+      scales:{ y:{ min:0, max:5 }, x:{ ticks:{ font:{size:10}, maxRotation:60, minRotation:60 } } },
+      plugins:{ legend:{ position:"bottom", labels:{font:{size:11}} } }
+    }
+  });
+}
+
+function avg(arr){ return Math.round((arr.reduce((a,b)=>a+b,0) / arr.length) * 10) / 10; }
+</script>
+</body>
+</html>
