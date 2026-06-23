@@ -433,12 +433,28 @@ function clusterAll(students){
 }
 
 function labelDominantGenre(team){
+  // 1) 멤버별 "1지망 장르"(개인 점수가 가장 높은 장르)를 구한다.
+  //    -> 관리자 화면 상단 통계 카드("○○ 1지망 N명")와 같은 집계 방식이라야
+  //       팀 라벨과 통계가 서로 어긋나 보이지 않는다.
+  const firstChoiceCounts = { horror:0, battle:0, sports:0, leisure:0 };
+  team.members.forEach(m => {
+    const top = GENRES.map(g => ({ key:g.key, score:m.answers["g_"+g.key] }))
+      .sort((a,b) => b.score - a.score)[0];
+    firstChoiceCounts[top.key]++;
+  });
+
+  // 2) 1지망 최다 득표 장르를 팀 대표 장르로 삼는다.
+  //    동률일 경우에는 점수 평균이 더 높은 쪽으로 가른다(보조 기준).
   const genreAvg = {};
   GENRES.forEach(g => {
     genreAvg[g.key] = team.members.reduce((s,m)=>s+m.answers["g_"+g.key],0) / team.members.length;
   });
-  const top = Object.entries(genreAvg).sort((a,b)=>b[1]-a[1])[0];
-  team.genre = top[0];
+
+  const ranked = GENRES.map(g => ({ key:g.key, votes:firstChoiceCounts[g.key], avg:genreAvg[g.key] }))
+    .sort((a,b) => b.votes - a.votes || b.avg - a.avg);
+
+  team.genre = ranked[0].key;
+  team.genreVotes = firstChoiceCounts;
   team.genreAvg = genreAvg;
 }
 
@@ -609,11 +625,12 @@ function renderTeamsPanel(){
     </div>
     ${teams.map((team, i) => {
       const g = GENRES.find(x=>x.key===team.genre);
+      const voteCount = team.genreVotes[team.genre];
       return `
       <div class="team-card">
         <div class="team-head">
           <span class="team-title">팀 ${i+1}</span>
-          <span class="pill-genre" style="background:${g.light}; color:${g.color}">${g.label} 성향 위주</span>
+          <span class="pill-genre" style="background:${g.light}; color:${g.color}">${g.label} 성향 위주 (1지망 ${voteCount}/${team.members.length}명)</span>
           <span class="team-meta">${team.members.length}명</span>
         </div>
         ${team.members.map(m => `
